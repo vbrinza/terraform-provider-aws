@@ -87,7 +87,11 @@ func resourceProtectionRead(ctx context.Context, d *schema.ResourceData, meta an
 	var diags diag.Diagnostics
 	conn := meta.(*conns.AWSClient).ShieldClient(ctx)
 
-	protection, err := findProtectionByID(ctx, conn, d.Id())
+	// DescribeProtection is eventually consistent: right after CreateProtection it can
+	// return ResourceNotFoundException for the new protection.
+	protection, err := tfresource.RetryWhenNewResourceNotFound(ctx, propagationTimeout, func(ctx context.Context) (*types.Protection, error) {
+		return findProtectionByID(ctx, conn, d.Id())
+	}, d.IsNewResource())
 
 	if !d.IsNewResource() && retry.NotFound(err) {
 		log.Printf("[WARN] Shield Protection (%s) not found, removing from state", d.Id())

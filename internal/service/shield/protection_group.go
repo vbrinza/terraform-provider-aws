@@ -122,7 +122,11 @@ func resourceProtectionGroupRead(ctx context.Context, d *schema.ResourceData, me
 	var diags diag.Diagnostics
 	conn := meta.(*conns.AWSClient).ShieldClient(ctx)
 
-	resp, err := findProtectionGroupByID(ctx, conn, d.Id())
+	// DescribeProtectionGroup is eventually consistent: right after CreateProtectionGroup it
+	// can return ResourceNotFoundException for the new protection group.
+	resp, err := tfresource.RetryWhenNewResourceNotFound(ctx, propagationTimeout, func(ctx context.Context) (*awstypes.ProtectionGroup, error) {
+		return findProtectionGroupByID(ctx, conn, d.Id())
+	}, d.IsNewResource())
 
 	if !d.IsNewResource() && retry.NotFound(err) {
 		log.Printf("[WARN] Shield Protection Group (%s) not found, removing from state", d.Id())
